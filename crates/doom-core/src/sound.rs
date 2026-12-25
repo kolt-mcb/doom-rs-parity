@@ -224,19 +224,6 @@ impl Game {
         self.sound.song = Some(music);
     }
 
-    /// Whether a song is there. If not, it is a fatal error, even if nobody
-    /// listens.
-    pub(crate) fn check_song(&self, song: usize) -> Result<(), Stop> {
-        let Some(name) = S_MUSIC.get(song).filter(|_| song != 0) else {
-            return Err(Stop::Fatal(format!("Bad music number {song}")));
-        };
-        let title = song == MUS_INTRO && self.wad.check_num_for_name("D_INTROA").is_some();
-        if !title {
-            self.wad.get_num_for_name(&format!("d_{}", self.defs.strings.get(name)))?;
-        }
-        Ok(())
-    }
-
     /// `S_StopSound`
     pub(crate) fn stop_sound(&mut self, origin: SoundOrigin) {
         self.sound.stop(origin);

@@ -171,7 +171,9 @@ impl Game {
         }
         self.tell(STSTR_MUS);
         let song = usize::try_from(song).unwrap_or(0);
-        self.check_song(song)
+        self.change_music(song, true);
+        // A song that is not there ends the game at once.
+        self.sound.check()
     }
 
     /// `idclev`: another level, if there can be one.
@@ -257,6 +259,8 @@ mod tests {
     fn a_song_that_is_not_there_is_fatal() {
         let mut g = play();
         assert_eq!(say(&mut g, "idmus99").as_deref(), Some(STSTR_NOMUS));
+        // This level has no music either.
+        assert!(g.sound.check().is_err());
         say(&mut g, "idmus0");
         assert!(matches!(g.cheat_responder(b'1'.into()), Err(Stop::Fatal(_))));
     }
