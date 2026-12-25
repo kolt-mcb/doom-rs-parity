@@ -8,6 +8,8 @@ pub mod case;
 pub mod fixed;
 pub mod fnv;
 mod math;
+mod mus;
+pub mod mus2mid;
 pub mod random;
 pub mod tables;
 
@@ -35,7 +37,7 @@ pub fn run(mode: &str, case: &Case, _wad: LoadWad) -> Result<String, Failure> {
         "gfx" => Err(Failure::NotImplemented("gfx")),
         "map" => Err(Failure::NotImplemented("map")),
         "view" => Err(Failure::NotImplemented("view")),
-        "mus" => Err(Failure::NotImplemented("mus")),
+        "mus" => mus::run(case),
         "opl" => Err(Failure::NotImplemented("opl")),
         "snd" => Err(Failure::NotImplemented("snd")),
         "sim" => Err(Failure::NotImplemented("sim")),
