@@ -16,6 +16,10 @@ pub enum SoundOrigin {
     Thing(ThinkerId),
     /// The middle of a sector (`sector_t::soundorg`).
     Sector(usize),
+    /// A pressed switch that turns back, by its place in the list. The original
+    /// takes the address of a pointer for a thing there, and finds the
+    /// "position" in the memory behind it.
+    Button(usize),
     /// Heard at full volume.
     Nowhere,
 }
@@ -52,6 +56,12 @@ impl Game {
                 (mo.x, mo.y)
             }
             SoundOrigin::Sector(sector) => self.level.sectors[sector].soundorg,
+            // Where a thing has its `x`, the next switch has its timer, and
+            // where it has its `y` there is nothing.
+            SoundOrigin::Button(i) => {
+                let next = self.buttons.get(i + 1).copied().flatten();
+                (next.map_or(0, |b| b.timer), 0)
+            }
         };
         let listener = &self.thinkers[self.player_mo()];
         let distance = approx_distance(listener.x.wrapping_sub(x), listener.y.wrapping_sub(y));
@@ -102,5 +112,7 @@ mod tests {
         assert_eq!(taken(64 + 9000, 8, sector, SFX_OOF), 1);
         assert_eq!(taken(64, 1, SoundOrigin::Nowhere, SFX_OOF), 1);
         assert_eq!(taken(64, 1, SoundOrigin::Nowhere, SFX_ITEMUP), 0);
+        // The switch counts as being at (0, 0), wherever it is.
+        assert_eq!(taken(64 + 9000, 1, SoundOrigin::Button(15), SFX_OOF), 1);
     }
 }
