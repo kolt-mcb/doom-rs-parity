@@ -8,7 +8,7 @@ use crate::{
     defs::Defs,
     fixed::{Fixed, FRACUNIT},
     info::{MT_BRUISERSHOT, MT_HEADSHOT, MT_TROOPSHOT, S_SARG_PAIN2, S_SARG_RUN1},
-    intermission::Intermission,
+    intermission::{FinaleStage, Intermission},
     items::{AM_CLIP, NUMAMMO, NUMPOWERS, NUMPSPRITES, NUMWEAPONS, WP_FIST, WP_PISTOL},
     level::{self, Level},
     maputl::{Divline, Opening},
@@ -177,6 +177,8 @@ pub struct Player {
     pub killcount: i32,
     pub itemcount: i32,
     pub secretcount: i32,
+    /// Has been to the secret level.
+    pub didsecret: bool,
     pub message: Option<String>,
     pub damagecount: i32,
     pub bonuscount: i32,
@@ -294,7 +296,8 @@ pub struct Game {
     pub next_map: i32,
     /// The screen with the statistics, after the first level.
     pub intermission: Option<Intermission>,
-    /// `finalecount`: how long the story text has been there.
+    /// What the end of an episode shows, and `finalecount`: for how long.
+    pub finale_stage: FinaleStage,
     pub finalecount: i32,
 
     pub status: Status,
@@ -360,6 +363,7 @@ impl Game {
             secret_exit: false,
             next_map: 1,
             intermission: None,
+            finale_stage: FinaleStage::Text,
             finalecount: 0,
             status: Status::default(),
             messages: Messages::default(),

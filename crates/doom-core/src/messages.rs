@@ -118,13 +118,18 @@ impl Font {
         Ok(Patch::new(wad.lump(self.0[0])?).height() + 1)
     }
 
+    /// The picture of a letter, if it has one. Small letters look like capitals.
+    pub(crate) fn glyph<'a>(&self, wad: &'a Wad, letter: u8) -> Result<Option<Patch<'a>>, String> {
+        let index = letter.to_ascii_uppercase().checked_sub(FONTSTART);
+        let lump = index.and_then(|i| self.0.get(usize::from(i)));
+        lump.map(|&lump| wad.lump(lump).map(Patch::new)).transpose()
+    }
+
     /// `HUlib_drawTextLine`
     fn draw(&self, wad: &Wad, screen: &mut [u8], y: i32, text: &[u8]) -> Result<(), String> {
         let mut x = 0;
-        for c in text.iter().map(u8::to_ascii_uppercase) {
-            let glyph = c.checked_sub(FONTSTART).and_then(|i| self.0.get(usize::from(i)));
-            if let Some(&lump) = glyph {
-                let patch = Patch::new(wad.lump(lump)?);
+        for &c in text {
+            if let Some(patch) = self.glyph(wad, c)? {
                 if x + patch.width() > WIDTH as i32 {
                     break;
                 }

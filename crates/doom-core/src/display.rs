@@ -1,12 +1,14 @@
 //! What the player sees (`D_Display` in `d_main.c`): the view, the border
 //! around it, the status bar and the messages in the original's order, and the
-//! melt when the picture changes completely. The menus, the automap and the
-//! pictures between levels are not ported yet.
+//! melt when the picture changes completely. The menus and the automap are not
+//! ported yet.
 
 use crate::{
+    finale,
     game::{Game, GameMode, GameState},
     messages::Font,
     render::Renderer,
+    stats_screen,
     status::{StatusPics, ST_HEIGHT},
     stop::Stop,
     tables::GAMMATABLE,
@@ -115,9 +117,12 @@ impl Display {
 
         match state {
             GameState::Level => self.draw_level(game, wipe)?,
-            GameState::Intermission => return Stop::unported("WI_Drawer"),
-            GameState::Finale => return Stop::unported("F_Drawer"),
+            GameState::Intermission => stats_screen::draw(game, &mut self.screen)?,
+            GameState::Finale => finale::draw(game, &self.font, &mut self.screen)?,
             GameState::DemoScreen => return Stop::unported("D_PageDrawer"),
+        }
+        if state != GameState::Level && self.old_state != Some(state) {
+            self.set_palette(&game.wad, 0)?;
         }
         self.old_state = Some(state);
         self.wipe_state = state;
