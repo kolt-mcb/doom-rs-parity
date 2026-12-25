@@ -320,6 +320,10 @@ impl Game {
             mobj.flags &= !MF_SOLID;
             self.player.state = PlayerState::Dead;
             self.drop_weapon()?;
+            // Nobody dies on the map.
+            if self.automap.active {
+                self.stop_automap()?;
+            }
         }
 
         let info = &self.defs.mobjinfo[kind];

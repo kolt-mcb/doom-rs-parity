@@ -283,8 +283,8 @@ impl Game {
             if let Some(key) = pressed {
                 self.cheat_responder(key)?;
             }
-            if pressed == Some(keys::TAB) {
-                return Stop::unported("AM_Start");
+            if self.automap_responder(event)? {
+                return Ok(());
             }
         }
         let cast = self.gamestate == GameState::Finale && self.finale_stage == FinaleStage::Cast;

@@ -151,7 +151,7 @@ impl Game {
             match self.action {
                 GameAction::Nothing => break,
                 GameAction::LoadLevel => self.load_level()?,
-                GameAction::Completed => self.do_completed(),
+                GameAction::Completed => self.do_completed()?,
                 GameAction::Victory => self.start_finale(),
                 GameAction::WorldDone => self.do_world_done()?,
                 GameAction::PlayDemo => self.do_play_demo()?,
@@ -197,6 +197,7 @@ impl Game {
             GameState::Level => {
                 self.level_ticker()?;
                 self.status_ticker();
+                self.automap_ticker();
                 self.message_ticker();
             }
             GameState::Intermission => self.intermission_ticker(),

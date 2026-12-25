@@ -6,6 +6,7 @@
 
 pub mod anims;
 mod attack;
+pub mod automap;
 pub mod bosses;
 pub mod case;
 pub mod ceilings;
