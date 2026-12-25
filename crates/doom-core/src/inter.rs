@@ -128,7 +128,7 @@ impl Game {
     }
 
     /// `P_GivePower`
-    fn give_power(&mut self, power: usize) -> bool {
+    pub(crate) fn give_power(&mut self, power: usize) -> bool {
         let tics = match power {
             PW_INVULNERABILITY => INVULNTICS,
             PW_INVISIBILITY => {

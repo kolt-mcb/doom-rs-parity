@@ -6,7 +6,8 @@
 use crate::{
     fixed::{approx_distance, Fixed, FRACBITS, FRACUNIT},
     game::Game,
-    sounds::{SFX_ITEMUP, SFX_TINK},
+    sounds::{MUS_INTRO, SFX_ITEMUP, SFX_TINK, S_MUSIC},
+    stop::Stop,
     thinker::ThinkerId,
 };
 
@@ -48,6 +49,19 @@ impl Game {
 
     /// `S_StopSound`. There is nothing to stop yet.
     pub(crate) fn stop_sound(&mut self, _origin: SoundOrigin) {}
+
+    /// Whether a song is there. If not, it is a fatal error, even if nobody
+    /// listens.
+    pub(crate) fn check_song(&self, song: usize) -> Result<(), Stop> {
+        let Some(name) = S_MUSIC.get(song).filter(|_| song != 0) else {
+            return Err(Stop::Fatal(format!("Bad music number {song}")));
+        };
+        let title = song == MUS_INTRO && self.wad.check_num_for_name("D_INTROA").is_some();
+        if !title {
+            self.wad.get_num_for_name(&format!("d_{}", self.defs.strings.get(name)))?;
+        }
+        Ok(())
+    }
 
     /// Whether `S_AdjustSoundParams` leaves any volume. The player's own
     /// sounds do not go through it.

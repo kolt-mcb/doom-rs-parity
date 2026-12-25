@@ -9,6 +9,7 @@ mod attack;
 pub mod bosses;
 pub mod case;
 pub mod ceilings;
+pub mod cheats;
 pub mod defs;
 pub mod deh;
 mod donut;
