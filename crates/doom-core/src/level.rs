@@ -231,10 +231,11 @@ impl Level {
 
         let mut level = Level {
             blockmap: BlockMap::load(wad, lump + BLOCKMAP)?,
-            // What DOS 7.1 has at address 0, the default of `-setmem`.
+            // What DOS 6.22 has at address 0. The original starts with that
+            // dump, though its help for `-setmem` names DOS 7.1 as the default.
             null_sector: Sector {
-                floorheight: 0x00c9_0f9e,
-                ceilingheight: 0x0070_0465,
+                floorheight: 0x0019_9257,
+                ceilingheight: 0x0070_06f4,
                 ..Sector::default()
             },
             ..Level::default()

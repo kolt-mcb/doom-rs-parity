@@ -407,6 +407,18 @@ mod tests {
     }
 
     #[test]
+    fn a_skill_out_of_range_picks_its_bit_modulo_32() {
+        // Skill -1 looks at bit 30, which only negative options have, and
+        // skill -30 at bit 1.
+        let imp = |x, options| [x, 64, 0, 3001, options];
+        let mut g = room(0, &[PLAYER, &imp(80, 7), &imp(90, -1 ^ 16)]);
+        for (skill, kills) in [(-1, 1), (-30, 2), (i32::MIN, 1)] {
+            g.init_new(skill, 1, 1).unwrap();
+            assert_eq!(g.total_kills, kills, "skill {skill}");
+        }
+    }
+
+    #[test]
     fn a_short_reject_table_is_padded() {
         let mut g = room(0, &[PLAYER]);
         g.init_new(2, 1, 1).unwrap();

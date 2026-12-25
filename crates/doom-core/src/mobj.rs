@@ -125,9 +125,10 @@ impl Game {
         let skill_bit = match self.skill {
             SK_BABY => 1,
             SK_NIGHTMARE => 4,
-            skill => 1 << (skill - 1),
+            // As doom.exe did, the shift count is taken modulo 32.
+            skill => 1_i32.wrapping_shl(skill.wrapping_sub(1) as u32),
         };
-        if thing.options & skill_bit == 0 {
+        if i32::from(thing.options) & skill_bit == 0 {
             return Ok(());
         }
         let kind = self
