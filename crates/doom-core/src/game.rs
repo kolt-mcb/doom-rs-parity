@@ -22,7 +22,8 @@ use crate::{
     switches::init_switches,
     textures::{Flats, Textures},
     thinker::{ThinkerId, Thinkers},
-    tick::Demo,
+    tick::{Demo, DemoSource},
+    title::Title,
     wad::Wad,
 };
 
@@ -84,6 +85,8 @@ pub enum GameAction {
     /// To the next level.
     WorldDone,
     SaveGame,
+    /// The demo `next_demo` starts.
+    PlayDemo,
 }
 
 // Bits of `TicCmd::buttons`.
@@ -236,6 +239,17 @@ pub struct Game {
     pub action: GameAction,
     /// The demo that is played, if there is one.
     pub demo: Option<Demo>,
+    /// `singledemo`: the game quits after the demo.
+    pub single_demo: bool,
+    /// `defdemoname`: the demo that `GameAction::PlayDemo` starts.
+    pub next_demo: DemoSource,
+    pub title: Title,
+    /// Somebody plays, so the game can be saved and ended.
+    pub usergame: bool,
+    /// `viewactive`: a level is played, and its view is on the screen.
+    pub view_active: bool,
+    /// `I_GetTime`: the frames that were shown, those of melts, too.
+    pub clock: i32,
     pub gametic: i32,
     pub paused: bool,
     /// The player ran too fast (`turbodetected`).
@@ -328,6 +342,12 @@ impl Game {
             gamestate: GameState::DemoScreen,
             action: GameAction::Nothing,
             demo: None,
+            single_demo: false,
+            next_demo: DemoSource::default(),
+            title: Title::default(),
+            usergame: false,
+            view_active: false,
+            clock: 0,
             gametic: 0,
             paused: false,
             turbodetected: false,
@@ -338,7 +358,11 @@ impl Game {
             respawn_monsters: false,
             sky_texture: 0,
             sky_flat: 0,
-            player: Player::default(),
+            // Not to start anew.
+            player: Player {
+                state: PlayerState::Live,
+                ..Player::default()
+            },
             level: Level::default(),
             thinkers: Thinkers::default(),
             leveltime: 0,
@@ -373,6 +397,7 @@ impl Game {
 
     /// `G_InitNew`
     pub fn init_new(&mut self, skill: i32, episode: i32, map: i32) -> Result<(), Stop> {
+        self.paused = false;
         let skill = skill.min(SK_NIGHTMARE);
         let episode = match self.mode {
             GameMode::Shareware => 1,
@@ -385,11 +410,13 @@ impl Game {
             GameMode::Commercial => map.max(1),
             _ => map.clamp(1, 9),
         };
-        self.demo = None;
         self.random.clear();
         self.respawn_monsters = skill == SK_NIGHTMARE || self.respawn;
         self.set_monster_speed(skill);
         self.player.state = PlayerState::Reborn;
+        self.usergame = true;
+        self.demo = None;
+        self.view_active = true;
         self.episode = episode;
         self.map = map;
         self.skill = skill;

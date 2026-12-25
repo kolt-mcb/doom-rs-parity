@@ -20,6 +20,21 @@ const DEMOMARKER: u8 = 0x80;
 const VERSION_19: u8 = 109;
 const VERSION_191: u8 = 111;
 
+/// Where a demo comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DemoSource {
+    /// A part of the game data.
+    Lump(String),
+    /// A file of its own.
+    File(Vec<u8>),
+}
+
+impl Default for DemoSource {
+    fn default() -> DemoSource {
+        DemoSource::Lump(String::new())
+    }
+}
+
 /// A demo that is being played.
 #[derive(Debug, Clone)]
 pub struct Demo {
@@ -57,9 +72,35 @@ impl Demo {
 }
 
 impl Game {
-    /// `G_DoPlayDemo`, for a demo given with `-playdemo` (`singledemo`): the
-    /// game quits when it ends.
+    /// `G_BuildTiccmd`: nobody touches the keyboard yet.
+    fn build_command(&mut self) -> Result<TicCmd, Stop> {
+        Ok(TicCmd::default())
+    }
+
+    /// Plays a demo given with `-playdemo` (`singledemo`): the game quits when
+    /// it ends.
     pub fn play_demo(&mut self, data: Vec<u8>) -> Result<(), Stop> {
+        self.single_demo = true;
+        self.next_demo = DemoSource::File(data);
+        self.do_play_demo()
+    }
+
+    /// `G_DeferedPlayDemo`, for a demo in the game data.
+    pub(crate) fn defer_demo(&mut self, name: &str) {
+        let name = self.defs.strings.get(name).to_owned();
+        self.next_demo = DemoSource::Lump(name);
+        self.action = GameAction::PlayDemo;
+    }
+
+    /// `G_DoPlayDemo`
+    fn do_play_demo(&mut self) -> Result<(), Stop> {
+        let (data, is_file) = match &mut self.next_demo {
+            DemoSource::File(data) => (std::mem::take(data), true),
+            DemoSource::Lump(name) => {
+                (self.wad.lump_by_name(name)?.bytes().to_vec(), false)
+            }
+        };
+        self.action = GameAction::Nothing;
         let mut demo = Demo {
             data,
             at: 0,
@@ -68,7 +109,8 @@ impl Game {
         let version = demo.byte();
         match version {
             VERSION_19 => {}
-            VERSION_191 => demo.longtics = true,
+            // Not in the game data (`D_NonVanillaPlayback`).
+            VERSION_191 if is_file => demo.longtics = true,
             _ => {
                 let versions = format!("(read {version}, should be {VERSION_19})");
                 let message = "Demo is from a different game version!";
@@ -86,6 +128,7 @@ impl Game {
             return Stop::unported("a demo of a game for more players");
         }
         self.init_new(skill, episode, map)?;
+        self.usergame = false;
         self.demo = Some(demo);
         Ok(())
     }
@@ -96,13 +139,15 @@ impl Game {
     /// before the demo has started a fatal error is seen from outside.
     pub fn ending(&self, stop: Stop) -> Stop {
         match stop {
-            Stop::Fatal(_) if self.demo.is_some() => Stop::Quit,
+            Stop::Fatal(_) if self.demo.is_some() && self.single_demo => Stop::Quit,
             stop => stop,
         }
     }
 
-    /// `G_Ticker`: one tic of the game.
+    /// One tic of the game (`RunTic` in `d_main.c`, and `G_Ticker`).
     pub fn ticker(&mut self) -> Result<(), Stop> {
+        let command = self.build_command()?;
+        self.do_advance_demo();
         if self.player.state == PlayerState::Reborn {
             // `G_DoReborn`: the level starts from scratch.
             self.action = GameAction::LoadLevel;
@@ -114,16 +159,19 @@ impl Game {
                 GameAction::Completed => self.do_completed(),
                 GameAction::Victory => self.start_finale(),
                 GameAction::WorldDone => self.do_world_done()?,
+                GameAction::PlayDemo => self.do_play_demo()?,
                 GameAction::SaveGame => return Stop::unported("G_DoSaveGame"),
             }
         }
 
         // Without a demo the keyboard and the mouse make the command.
-        let Some(demo) = &mut self.demo else {
-            return Stop::unported("G_BuildTiccmd");
-        };
-        // `G_CheckDemoStatus`
-        self.player.cmd = demo.read().ok_or(Stop::Quit)?;
+        self.player.cmd = command;
+        if let Some(demo) = &mut self.demo {
+            match demo.read() {
+                Some(command) => self.player.cmd = command,
+                None => self.end_demo()?,
+            }
+        }
         if self.player.cmd.forwardmove > TURBOTHRESHOLD {
             self.turbodetected = true;
         }
@@ -150,9 +198,22 @@ impl Game {
             }
             GameState::Intermission => self.intermission_ticker(),
             GameState::Finale => self.finale_ticker(),
-            GameState::DemoScreen => return Stop::unported("D_PageTicker"),
+            GameState::DemoScreen => self.page_ticker(),
         }
         self.gametic = self.gametic.wrapping_add(1);
+        Ok(())
+    }
+
+    /// `G_CheckDemoStatus`: the end of a demo.
+    fn end_demo(&mut self) -> Result<(), Stop> {
+        if self.single_demo {
+            return Err(Stop::Quit);
+        }
+        self.demo = None;
+        self.respawn = false;
+        self.fast = false;
+        self.nomonsters = false;
+        self.advance_demo();
         Ok(())
     }
 

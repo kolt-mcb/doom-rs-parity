@@ -64,6 +64,7 @@ mod teleport;
 pub mod textures;
 pub mod thinker;
 pub mod tick;
+mod title;
 mod user;
 pub mod video;
 mod view;

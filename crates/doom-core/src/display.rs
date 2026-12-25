@@ -12,6 +12,7 @@ use crate::{
     status::{StatusPics, ST_HEIGHT},
     stop::Stop,
     tables::GAMMATABLE,
+    title,
     video::{self, Patch, HEIGHT, WIDTH},
     wad::Wad,
     wipe::Melt,
@@ -84,6 +85,20 @@ impl Display {
         self.melt.is_some()
     }
 
+    /// A round of `D_RunFrame` without its tic, and all of the melt if there is
+    /// one: what mode `sim` does not show, but its state depends on.
+    pub fn show(&mut self, game: &mut Game) -> Result<(), Stop> {
+        self.draw(game)?;
+        if !self.is_melting() {
+            game.clock += 1;
+        }
+        while self.is_melting() {
+            self.melt();
+            game.clock += 1;
+        }
+        Ok(())
+    }
+
     /// `wipe_ScreenWipe`: one frame of the melt.
     pub fn melt(&mut self) {
         if self.melt.as_mut().is_some_and(|m| m.step(&mut self.screen)) {
@@ -119,7 +134,7 @@ impl Display {
             GameState::Level => self.draw_level(game, wipe)?,
             GameState::Intermission => stats_screen::draw(game, &mut self.screen)?,
             GameState::Finale => finale::draw(game, &self.font, &mut self.screen)?,
-            GameState::DemoScreen => return Stop::unported("D_PageDrawer"),
+            GameState::DemoScreen => title::draw(game, &mut self.screen)?,
         }
         if state != GameState::Level && self.old_state != Some(state) {
             self.set_palette(&game.wad, 0)?;
