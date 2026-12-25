@@ -155,8 +155,8 @@ impl Game {
                 GameAction::Victory => self.start_finale(),
                 GameAction::WorldDone => self.do_world_done()?,
                 GameAction::PlayDemo => self.do_play_demo()?,
-                GameAction::SaveGame => return Stop::unported("G_DoSaveGame"),
-                GameAction::LoadGame => return Stop::unported("G_DoLoadGame"),
+                GameAction::SaveGame => self.do_save_game()?,
+                GameAction::LoadGame => self.do_load_game()?,
                 GameAction::NewGame => self.do_new_game()?,
             }
         }

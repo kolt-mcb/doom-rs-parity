@@ -127,6 +127,10 @@ impl Display {
     /// `D_Display`: draws the state of the game. If that starts a melt, this
     /// picture is its end, and the screen still shows the last one.
     pub fn draw(&mut self, game: &mut Game) -> Result<(), Stop> {
+        if let Some((blocks, low_detail)) = game.early_size.take() {
+            self.renderer.set_view_size(blocks, low_detail);
+            self.fill_back_screen(game)?;
+        }
         if std::mem::take(&mut game.menu.new_gamma) {
             self.set_palette(&game.wad, 0, game.menu.gamma)?;
         }

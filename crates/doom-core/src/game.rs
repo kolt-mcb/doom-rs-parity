@@ -263,6 +263,8 @@ pub struct Game {
     pub save_slot: usize,
     pub save_description: String,
     pub load_slot: usize,
+    /// The size of the view that a loaded game was to be shown with.
+    pub early_size: Option<(i32, bool)>,
     pub input: Input,
     pub menu: Menu,
     /// Somebody plays, so the game can be saved and ended.
@@ -322,6 +324,9 @@ pub struct Game {
     /// `braintargeton`, the next of them.
     pub braintargets: Vec<ThinkerId>,
     pub braintargeton: usize,
+    /// They were lost with a loaded game. The original goes on with what is
+    /// in their memory now.
+    pub lost_braintargets: bool,
     /// `easy` of `A_BrainSpit`: every other cube is left out in easy games.
     /// It lives longer than a level.
     pub brain_easy: bool,
@@ -373,6 +378,7 @@ impl Game {
             save_slot: 0,
             save_description: String::new(),
             load_slot: 0,
+            early_size: None,
             input: Input::default(),
             menu: Menu::default(),
             usergame: false,
@@ -413,6 +419,7 @@ impl Game {
             validcount: 1,
             braintargets: Vec::new(),
             braintargeton: 0,
+            lost_braintargets: false,
             brain_easy: false,
             secret_exit: false,
             next_map: 1,
