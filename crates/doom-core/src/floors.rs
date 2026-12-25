@@ -1,6 +1,5 @@
 //! Floors that move and stairs that rise (`p_floor.c`), and the step that
-//! everything makes that moves a floor or a ceiling. Those that no line in the
-//! game data asks for are not ported yet.
+//! everything makes that moves a floor or a ceiling.
 
 use crate::{
     fixed::{Fixed, FRACUNIT},
@@ -12,7 +11,7 @@ use crate::{
     unported::SoundOrigin,
 };
 
-const FLOORSPEED: Fixed = FRACUNIT;
+pub(crate) const FLOORSPEED: Fixed = FRACUNIT;
 
 /// `STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE`: DOOM forgot to say whether stairs
 /// crush. What was in memory hurts who does not fit, but as it is not 1 the
@@ -51,9 +50,15 @@ pub enum FloorKind {
     /// Takes the picture and the special of a sector around it at the end.
     LowerAndChange,
     Raise24,
+    /// Takes the picture and the special of the front of the line at once.
+    Raise24AndChange,
+    /// By the height of the lowest lower wall around it.
+    RaiseToTexture,
     RaiseCrush,
     RaiseTurbo,
     Raise512,
+    /// The ring around a donut. It has a new picture when it is up.
+    DonutRaise,
 }
 
 /// `stair_e`
@@ -171,7 +176,10 @@ impl Game {
         }
         let s = &mut self.level.sectors[sector];
         s.specialdata = None;
-        if floor.kind == FloorKind::LowerAndChange {
+        if matches!(
+            (direction, floor.kind),
+            (-1, FloorKind::LowerAndChange) | (1, FloorKind::DonutRaise)
+        ) {
             s.special = floor.newspecial as i16;
             s.floorpic = floor.texture as i16;
         }
@@ -189,6 +197,12 @@ impl Game {
             any = true;
             let floor = self.new_floor(sector, kind)?;
             self.add_mover(sector, Thinker::Floor(floor));
+            if kind == FloorKind::Raise24AndChange {
+                let front = &self.level.sectors[self.level.lines[line].frontsector];
+                let (floorpic, special) = (front.floorpic, front.special);
+                let s = &mut self.level.sectors[sector];
+                (s.floorpic, s.special) = (floorpic, special);
+            }
         }
         Ok(any)
     }
@@ -236,8 +250,13 @@ impl Game {
                 level.next_highest_floor(sector)?
             }
             FloorKind::RaiseToNearest => level.next_highest_floor(sector)?,
-            FloorKind::Raise24 => s.floorheight.wrapping_add(24 * FRACUNIT),
+            FloorKind::Raise24 | FloorKind::Raise24AndChange => s.floorheight.wrapping_add(24 * FRACUNIT),
             FloorKind::Raise512 => s.floorheight.wrapping_add(512 * FRACUNIT),
+            FloorKind::RaiseToTexture => {
+                s.floorheight.wrapping_add(self.lowest_lower_wall(sector))
+            }
+            // A donut starts these itself.
+            FloorKind::DonutRaise => s.floorheight,
             FloorKind::LowerAndChange => {
                 floor.direction = -1;
                 let dest = level.lowest_floor_surrounding(sector);
@@ -249,6 +268,21 @@ impl Game {
             }
         };
         Ok(floor)
+    }
+
+    /// The height of the lowest texture below the openings around a sector.
+    /// No texture is number 0, and that has a height, too.
+    fn lowest_lower_wall(&self, sector: usize) -> Fixed {
+        let level = &self.level;
+        let lines = level.sectors[sector].lines.iter().map(|&l| &level.lines[l]);
+        lines
+            .filter(|l| l.flags & ML_TWOSIDED != 0)
+            .flat_map(|l| l.sidenum)
+            // Before the first side there are zeros.
+            .map(|side| level.sides.get(side as usize).map_or(0, |s| s.bottomtexture))
+            .filter_map(|texture| usize::try_from(texture).ok())
+            .map(|texture| self.textures.get(texture).fixed_height())
+            .fold(Fixed::MAX, Fixed::min)
     }
 
     /// The sector on the other side of the first line around `sector` that has

@@ -111,7 +111,13 @@ impl Game {
             match self.action {
                 GameAction::Nothing => break,
                 GameAction::LoadLevel => self.load_level()?,
-                GameAction::Completed => return Stop::unported("G_DoCompleted"),
+                GameAction::Completed => self.completed(),
+                GameAction::Victory => self.start_finale(),
+                GameAction::WorldDone => {
+                    // `G_DoWorldDone`
+                    self.map = self.intermission.next + 1;
+                    self.load_level()?;
+                }
                 GameAction::SaveGame => return Stop::unported("G_DoSaveGame"),
             }
         }
@@ -142,8 +148,8 @@ impl Game {
 
         match self.gamestate {
             GameState::Level => self.level_ticker()?,
-            GameState::Intermission => return Stop::unported("WI_Ticker"),
-            GameState::Finale => return Stop::unported("F_Ticker"),
+            GameState::Intermission => self.intermission_ticker(),
+            GameState::Finale => self.finale_ticker(),
             GameState::DemoScreen => return Stop::unported("D_PageTicker"),
         }
         self.gametic = self.gametic.wrapping_add(1);

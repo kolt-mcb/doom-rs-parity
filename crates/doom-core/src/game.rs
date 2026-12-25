@@ -10,6 +10,7 @@ use crate::{
     info::{MT_BRUISERSHOT, MT_HEADSHOT, MT_TROOPSHOT, S_SARG_PAIN2, S_SARG_RUN1},
     items::{AM_CLIP, NUMAMMO, NUMPOWERS, NUMPSPRITES, NUMWEAPONS, WP_FIST, WP_PISTOL},
     level::{self, Level},
+    level_end::{Finale, Intermission},
     maputl::Opening,
     movement::Move,
     plats::MAXPLATS,
@@ -76,6 +77,10 @@ pub enum GameAction {
     Nothing,
     LoadLevel,
     Completed,
+    /// The end of an episode.
+    Victory,
+    /// On to the next level.
+    WorldDone,
     SaveGame,
 }
 
@@ -170,6 +175,8 @@ pub struct Player {
     pub killcount: i32,
     pub itemcount: i32,
     pub secretcount: i32,
+    /// Has been to the secret level.
+    pub didsecret: bool,
     pub message: Option<String>,
     pub damagecount: i32,
     pub bonuscount: i32,
@@ -279,6 +286,9 @@ pub struct Game {
     pub brain_easy: bool,
     /// The player left through the secret exit.
     pub secret_exit: bool,
+    /// What is shown between two levels.
+    pub intermission: Intermission,
+    pub finale: Finale,
 }
 
 impl Game {
@@ -333,6 +343,8 @@ impl Game {
             braintargeton: 0,
             brain_easy: false,
             secret_exit: false,
+            intermission: Intermission::default(),
+            finale: Finale::default(),
         })
     }
 

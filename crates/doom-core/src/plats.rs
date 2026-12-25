@@ -1,5 +1,4 @@
-//! Lifts (`p_plats.c`). Those that no line in the game data asks for are not
-//! ported yet, nor is stopping them.
+//! Lifts (`p_plats.c`).
 
 use crate::{
     fixed::{Fixed, FRACUNIT},
@@ -32,11 +31,13 @@ pub enum PlatKind {
     DownWaitUpStay,
     /// A floor that goes up once and looks like the one in front of the line.
     RaiseToNearestAndChange,
+    /// The same, but it goes up by so many units, and hurts as before.
+    RaiseAndChange(i32),
     /// Fast.
     BlazeDownWaitUpStay,
 }
 
-/// `plat_t`. No lift that is ported crushes.
+/// `plat_t`. The original's can crush, but none does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Plat {
     pub sector: usize,
@@ -47,17 +48,25 @@ pub struct Plat {
     pub count: i32,
     pub status: PlatStatus,
     pub kind: PlatKind,
+    /// It stands still until it is started again (`in_stasis`).
+    pub stopped: bool,
 }
 
 impl Game {
     /// `T_PlatRaise`. Whether it is done.
     pub(crate) fn plat_raise(&mut self, id: ThinkerId, plat: &mut Plat) -> Result<bool, Stop> {
+        if plat.stopped {
+            return Ok(false);
+        }
         let origin = SoundOrigin::Sector(plat.sector);
         match plat.status {
             PlatStatus::Up => {
                 let step =
                     self.move_plane(plat.sector, plat.speed, plat.high, 0, Plane::Floor, 1)?;
-                let once = plat.kind == PlatKind::RaiseToNearestAndChange;
+                let once = matches!(
+                    plat.kind,
+                    PlatKind::RaiseToNearestAndChange | PlatKind::RaiseAndChange(_)
+                );
                 if once && self.leveltime & 7 == 0 {
                     self.start_sound(origin, SFX_STNMOV);
                 }
@@ -106,6 +115,10 @@ impl Game {
 
     /// `EV_DoPlat`: whether any lift starts.
     pub(crate) fn do_plat(&mut self, line: usize, kind: PlatKind) -> Result<bool, Stop> {
+        if kind == PlatKind::PerpetualRaise {
+            // `P_ActivateInStasis`
+            self.stop_plats(line, false);
+        }
         let mut any = false;
         for sector in self.sectors_tagged_by(line) {
             if self.level.sectors[sector].specialdata.is_some() {
@@ -122,19 +135,24 @@ impl Game {
                 count: 0,
                 status: PlatStatus::Down,
                 kind,
+                stopped: false,
             };
             let sound = match kind {
-                PlatKind::RaiseToNearestAndChange => {
+                PlatKind::RaiseToNearestAndChange | PlatKind::RaiseAndChange(_) => {
                     plat.speed = PLATSPEED / 2;
                     plat.wait = 0;
                     plat.status = PlatStatus::Up;
-                    plat.high = self.level.next_highest_floor(sector)?;
                     let front = self.level.lines[line].frontsector;
                     let floorpic = self.level.sectors[front].floorpic;
                     let s = &mut self.level.sectors[sector];
                     s.floorpic = floorpic;
-                    // It does no more harm, either.
-                    s.special = 0;
+                    if let PlatKind::RaiseAndChange(amount) = kind {
+                        plat.high = floor.wrapping_add(amount * FRACUNIT);
+                    } else {
+                        // It does no more harm, either.
+                        s.special = 0;
+                        plat.high = self.level.next_highest_floor(sector)?;
+                    }
                     SFX_STNMOV
                 }
                 PlatKind::DownWaitUpStay | PlatKind::BlazeDownWaitUpStay => {
@@ -159,6 +177,19 @@ impl Game {
             *slot.ok_or_else(|| "P_AddActivePlat: no more plats!".to_string())? = Some(id);
         }
         Ok(any)
+    }
+
+    /// `EV_StopPlat`, and with `stop` false `P_ActivateInStasis`: stops the
+    /// lifts with the tag of a line, or lets them go on.
+    pub(crate) fn stop_plats(&mut self, line: usize, stop: bool) {
+        let tag = self.level.lines[line].tag;
+        for id in self.active_plats.into_iter().flatten() {
+            if let Some(Thinker::Plat(plat)) = self.thinkers.get_mut(id) {
+                if self.level.sectors[plat.sector].tag == tag {
+                    plat.stopped = stop;
+                }
+            }
+        }
     }
 
     /// `P_RemoveActivePlat`
