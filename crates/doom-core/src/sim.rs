@@ -57,10 +57,10 @@ enum Act {
         special: i32,
         how: i32,
     },
-    /// `kill`: great damage to everything that can be shot but the player.
+    /// `exit`: the end of the level, or its secret end.
+    Exit(bool),
+    /// `kill`: everything that can be hurt but the player.
     Kill,
-    /// `exit`: the level ends, or ends through the secret exit.
-    Exit { secret: bool },
 }
 
 impl Script {
@@ -84,17 +84,14 @@ impl Script {
                     acts.push((tic, Act::Line { line, special, how }));
                 }
                 ("kill", &[tic, ..]) => acts.push((tic, Act::Kill)),
-                ("exit", &[tic, secret, ..]) => {
-                    let secret = secret != 0;
-                    acts.push((tic, Act::Exit { secret }));
-                }
+                ("exit", &[tic, secret, ..]) => acts.push((tic, Act::Exit(secret != 0))),
                 ("args" | "key" | "mouse", _) => return Err(Failure::Unported(word.into())),
                 _ => {}
             }
         }
         // Then the game starts with its title.
         let demo = demo.ok_or_else(|| Failure::Unported("a case without a demo".into()))?;
-        acts.sort_by_key(|(_, act)| !matches!(act, Act::Exit { .. }));
+        acts.sort_by_key(|(_, act)| !matches!(act, Act::Exit(_)));
         Ok(Script { tics, demo, acts })
     }
 }
@@ -163,6 +160,18 @@ impl Game {
                 let id = self.spawn_mobj(x, y, ONFLOORZ, kind as usize % NUMMOBJTYPES);
                 self.thinkers[id].angle = angle.wrapping_add(ANG180);
             }
+            Act::Exit(true) => self.secret_exit_level(),
+            Act::Exit(false) => self.exit_level(),
+            Act::Kill => {
+                let player = self.player_mo();
+                let ids: Vec<_> = self.thinkers.iter().map(|(id, _)| id).collect();
+                for id in ids {
+                    let victim = self.thinkers.mobj(id);
+                    if victim.is_some_and(|m| m.flags & MF_SHOOTABLE != 0 && !m.player) {
+                        self.damage_mobj(id, None, Some(player), 10000)?;
+                    }
+                }
+            }
             Act::Sector(special) => {
                 let sector = self.level.subsectors[mo.subsector].sector;
                 self.level.sectors[sector].special = (special % 18) as i16;
@@ -182,18 +191,6 @@ impl Game {
                     _ => self.shoot_special_line(player, line)?,
                 }
             }
-            Act::Kill => {
-                let mut turn = self.thinkers.first();
-                while let Some(id) = turn {
-                    turn = self.thinkers.after(id);
-                    let target = self.thinkers.mobj(id);
-                    if target.is_some_and(|m| m.flags & MF_SHOOTABLE != 0 && !m.player) {
-                        self.damage_mobj(id, None, Some(player), 10_000)?;
-                    }
-                }
-            }
-            Act::Exit { secret: false } => self.exit_level(),
-            Act::Exit { secret: true } => self.secret_exit_level(),
         }
         Ok(())
     }

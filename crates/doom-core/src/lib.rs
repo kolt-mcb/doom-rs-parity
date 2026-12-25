@@ -6,6 +6,7 @@
 
 pub mod anims;
 mod attack;
+pub mod bosses;
 pub mod case;
 pub mod ceilings;
 pub mod defs;
@@ -20,9 +21,9 @@ pub mod game;
 mod gfx;
 pub mod info;
 mod inter;
+pub mod intermission;
 pub mod items;
 pub mod level;
-pub mod level_end;
 mod map;
 mod lights;
 mod math;
@@ -30,6 +31,7 @@ pub mod maputl;
 pub mod midifile;
 pub mod mixer;
 pub mod mobj;
+pub mod monsters;
 pub mod movement;
 mod mus;
 pub mod mus2mid;

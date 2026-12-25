@@ -111,13 +111,9 @@ impl Game {
             match self.action {
                 GameAction::Nothing => break,
                 GameAction::LoadLevel => self.load_level()?,
-                GameAction::Completed => self.completed(),
+                GameAction::Completed => self.do_completed(),
                 GameAction::Victory => self.start_finale(),
-                GameAction::WorldDone => {
-                    // `G_DoWorldDone`
-                    self.map = self.intermission.next + 1;
-                    self.load_level()?;
-                }
+                GameAction::WorldDone => self.do_world_done()?,
                 GameAction::SaveGame => return Stop::unported("G_DoSaveGame"),
             }
         }

@@ -8,9 +8,9 @@ use crate::{
     defs::Defs,
     fixed::{Fixed, FRACUNIT},
     info::{MT_BRUISERSHOT, MT_HEADSHOT, MT_TROOPSHOT, S_SARG_PAIN2, S_SARG_RUN1},
+    intermission::Intermission,
     items::{AM_CLIP, NUMAMMO, NUMPOWERS, NUMPSPRITES, NUMWEAPONS, WP_FIST, WP_PISTOL},
     level::{self, Level},
-    level_end::{Finale, Intermission},
     maputl::{Divline, Opening},
     movement::Move,
     plats::MAXPLATS,
@@ -77,9 +77,9 @@ pub enum GameAction {
     Nothing,
     LoadLevel,
     Completed,
-    /// The end of an episode.
+    /// The last level of an episode is over.
     Victory,
-    /// On to the next level.
+    /// To the next level.
     WorldDone,
     SaveGame,
 }
@@ -175,16 +175,11 @@ pub struct Player {
     pub killcount: i32,
     pub itemcount: i32,
     pub secretcount: i32,
-    /// Has been to the secret level.
-    pub didsecret: bool,
     pub message: Option<String>,
     pub damagecount: i32,
     pub bonuscount: i32,
     /// Who did the last damage.
     pub attacker: Option<ThinkerId>,
-    /// Where that was when it was removed. The original still looks there: at
-    /// memory that is free by then, but mostly unchanged.
-    pub attacker_at: Option<(Fixed, Fixed)>,
     pub extralight: i32,
     pub fixedcolormap: i32,
     /// The weapon and its flash.
@@ -277,6 +272,9 @@ pub struct Game {
     pub opening: Opening,
     /// The way that was looked along last (`trace`).
     pub trace: Divline,
+    /// `attackrange`: how far the last attack could reach. The smoke of a
+    /// revenant's missile depends on it.
+    pub attackrange: Fixed,
     /// `bulletslope`: how far up or down the player's bullets go.
     pub bulletslope: Fixed,
     /// Changes when the lines are looked at anew. See `Line::validcount`.
@@ -290,9 +288,12 @@ pub struct Game {
     pub brain_easy: bool,
     /// The player left through the secret exit.
     pub secret_exit: bool,
-    /// What is shown between two levels.
-    pub intermission: Intermission,
-    pub finale: Finale,
+    /// The level that comes next (`wminfo.next`, but from 1).
+    pub next_map: i32,
+    /// The screen with the statistics, after the first level.
+    pub intermission: Option<Intermission>,
+    /// `finalecount`: how long the story text has been there.
+    pub finalecount: i32,
 }
 
 impl Game {
@@ -343,14 +344,16 @@ impl Game {
             mv: Move::default(),
             opening: Opening::default(),
             trace: Divline::default(),
+            attackrange: 0,
             bulletslope: 0,
             validcount: 1,
             braintargets: Vec::new(),
             braintargeton: 0,
             brain_easy: false,
             secret_exit: false,
-            intermission: Intermission::default(),
-            finale: Finale::default(),
+            next_map: 1,
+            intermission: None,
+            finalecount: 0,
         })
     }
 

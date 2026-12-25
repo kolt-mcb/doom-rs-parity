@@ -52,7 +52,7 @@ pub enum FloorKind {
     Raise24,
     /// Takes the picture and the special of the front of the line at once.
     Raise24AndChange,
-    /// By the height of the lowest lower wall around it.
+    /// By the height of the lowest texture around it.
     RaiseToTexture,
     RaiseCrush,
     RaiseTurbo,
@@ -189,20 +189,32 @@ impl Game {
 
     /// `EV_DoFloor`: whether any floor starts to move.
     pub(crate) fn do_floor(&mut self, line: usize, kind: FloorKind) -> Result<bool, Stop> {
+        let tag = self.level.lines[line].tag;
+        if kind != FloorKind::Raise24AndChange {
+            return self.do_tagged_floor(tag, kind);
+        }
+        let mut starting = self.sectors_tagged(tag);
+        starting.retain(|&s| self.level.sectors[s].specialdata.is_none());
+        let any = self.do_tagged_floor(tag, kind)?;
+        let front = &self.level.sectors[self.level.lines[line].frontsector];
+        let (floorpic, special) = (front.floorpic, front.special);
+        for sector in starting {
+            let s = &mut self.level.sectors[sector];
+            (s.floorpic, s.special) = (floorpic, special);
+        }
+        Ok(any)
+    }
+
+    /// `EV_DoFloor` without a line: the death of a boss moves floors.
+    pub(crate) fn do_tagged_floor(&mut self, tag: i16, kind: FloorKind) -> Result<bool, Stop> {
         let mut any = false;
-        for sector in self.sectors_tagged_by(line) {
+        for sector in self.sectors_tagged(tag) {
             if self.level.sectors[sector].specialdata.is_some() {
                 continue;
             }
             any = true;
             let floor = self.new_floor(sector, kind)?;
             self.add_mover(sector, Thinker::Floor(floor));
-            if kind == FloorKind::Raise24AndChange {
-                let front = &self.level.sectors[self.level.lines[line].frontsector];
-                let (floorpic, special) = (front.floorpic, front.special);
-                let s = &mut self.level.sectors[sector];
-                (s.floorpic, s.special) = (floorpic, special);
-            }
         }
         Ok(any)
     }
@@ -250,11 +262,11 @@ impl Game {
                 level.next_highest_floor(sector)?
             }
             FloorKind::RaiseToNearest => level.next_highest_floor(sector)?,
-            FloorKind::Raise24 | FloorKind::Raise24AndChange => s.floorheight.wrapping_add(24 * FRACUNIT),
-            FloorKind::Raise512 => s.floorheight.wrapping_add(512 * FRACUNIT),
-            FloorKind::RaiseToTexture => {
-                s.floorheight.wrapping_add(self.lowest_lower_wall(sector))
+            FloorKind::Raise24 | FloorKind::Raise24AndChange => {
+                s.floorheight.wrapping_add(24 * FRACUNIT)
             }
+            FloorKind::RaiseToTexture => s.floorheight.wrapping_add(self.lowest_texture(sector)),
+            FloorKind::Raise512 => s.floorheight.wrapping_add(512 * FRACUNIT),
             // A donut starts these itself.
             FloorKind::DonutRaise => s.floorheight,
             FloorKind::LowerAndChange => {
@@ -270,19 +282,18 @@ impl Game {
         Ok(floor)
     }
 
-    /// The height of the lowest texture below the openings around a sector.
-    /// No texture is number 0, and that has a height, too.
-    fn lowest_lower_wall(&self, sector: usize) -> Fixed {
-        let level = &self.level;
-        let lines = level.sectors[sector].lines.iter().map(|&l| &level.lines[l]);
+    /// The height of the lowest of the textures below the two-sided lines
+    /// around `sector`. "No texture" counts as the first one there is.
+    fn lowest_texture(&self, sector: usize) -> Fixed {
+        let lines = self.level.sectors[sector].lines.iter().map(|&l| &self.level.lines[l]);
         lines
             .filter(|l| l.flags & ML_TWOSIDED != 0)
             .flat_map(|l| l.sidenum)
-            // Before the first side there are zeros.
-            .map(|side| level.sides.get(side as usize).map_or(0, |s| s.bottomtexture))
-            .filter_map(|texture| usize::try_from(texture).ok())
+            .filter_map(|side| self.level.sides.get(usize::try_from(side).ok()?))
+            .filter_map(|side| usize::try_from(side.bottomtexture).ok())
             .map(|texture| self.textures.get(texture).fixed_height())
-            .fold(Fixed::MAX, Fixed::min)
+            .min()
+            .unwrap_or(Fixed::MAX)
     }
 
     /// The sector on the other side of the first line around `sector` that has
