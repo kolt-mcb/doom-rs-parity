@@ -3,6 +3,7 @@
 
 use crate::{
     case::Case,
+    finale,
     fixed::{self, FRACUNIT},
     fnv,
     game::{Game, GameAction, GameState},
@@ -133,7 +134,16 @@ fn play(wad: Wad, script: Script, out: &mut String) -> Result<(), Stop> {
     let mut display = Display::new(&wad, SCREENBLOCKS, false)?;
     let mut game = Game::new(wad)?;
     script.start(&mut game)?;
-    let show = |game: &mut Game| display.show(game);
+    // The end pictures that are not ported change nothing in the output, unless
+    // there are keys or a mouse: the time of their melt counts for the menu.
+    let demo_only = script.events.is_empty();
+    let show = |game: &mut Game| {
+        let end = game.gamestate == GameState::Finale && finale::unported(game).is_some();
+        if demo_only && end {
+            return Ok(());
+        }
+        display.show(game)
+    };
     run_tics(&mut game, show, script.tics, &script.acts, out)
         .map_err(|stop| game.ending(stop))
 }
