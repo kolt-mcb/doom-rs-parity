@@ -51,7 +51,7 @@ fn run_frames(
     let (mut frame, mut tic) = (0, 0);
     while frame != script.tics {
         if display.is_melting() {
-            display.melt();
+            display.melt(game)?;
         } else {
             tic += 1;
             game.act_at(tic, &script.acts)?;

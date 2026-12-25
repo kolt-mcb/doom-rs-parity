@@ -3,7 +3,7 @@
 
 use crate::{
     game::{Game, GameAction, GameState, PlayerState, TicCmd, BTS_PAUSE, BTS_SAVEGAME},
-    game::{BT_SPECIAL, BT_SPECIALMASK},
+    game::{BTS_SAVEMASK, BTS_SAVESHIFT, BT_SPECIAL, BT_SPECIALMASK},
     stop::Stop,
     strings::HUSTR_PLRGREEN,
     thinker::{Thinker, ThinkerId},
@@ -156,6 +156,8 @@ impl Game {
                 GameAction::WorldDone => self.do_world_done()?,
                 GameAction::PlayDemo => self.do_play_demo()?,
                 GameAction::SaveGame => return Stop::unported("G_DoSaveGame"),
+                GameAction::LoadGame => return Stop::unported("G_DoLoadGame"),
+                GameAction::NewGame => self.do_new_game()?,
             }
         }
 
@@ -180,7 +182,13 @@ impl Game {
         if buttons & BT_SPECIAL != 0 {
             match buttons & BT_SPECIALMASK {
                 BTS_PAUSE => self.paused = !self.paused,
-                BTS_SAVEGAME => self.action = GameAction::SaveGame,
+                BTS_SAVEGAME => {
+                    if self.save_description.is_empty() {
+                        self.save_description = "NET GAME".into();
+                    }
+                    self.save_slot = usize::from((buttons & BTS_SAVEMASK) >> BTS_SAVESHIFT);
+                    self.action = GameAction::SaveGame;
+                }
                 _ => {}
             }
         }
@@ -212,10 +220,11 @@ impl Game {
         Ok(())
     }
 
-    /// `P_Ticker`. The original also stands still while a menu is open, if no
-    /// demo is played. `P_RespawnSpecials` does something in deathmatch only.
+    /// `P_Ticker`. While a menu is open the level stands still, but not a demo,
+    /// and not before its first tic. `P_RespawnSpecials` does something in deathmatch only.
     fn level_ticker(&mut self) -> Result<(), Stop> {
-        if self.paused {
+        let menu = self.menu.active && self.demo.is_none() && self.player.viewz != 1;
+        if self.paused || menu {
             return Ok(());
         }
         self.player_think()?;

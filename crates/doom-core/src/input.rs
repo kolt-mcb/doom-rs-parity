@@ -2,8 +2,8 @@
 //! `G_Responder` and `G_BuildTiccmd` in `g_game.c`).
 
 use crate::{
-    game::{Game, GameAction, GameState, TicCmd, BTS_PAUSE, BT_ATTACK, BT_CHANGE},
-    game::{BT_SPECIAL, BT_USE, BT_WEAPONSHIFT},
+    game::{Game, GameAction, GameState, TicCmd, BTS_PAUSE, BTS_SAVEGAME, BT_ATTACK, BT_CHANGE},
+    game::{BTS_SAVESHIFT, BT_SPECIAL, BT_USE, BT_WEAPONSHIFT},
     intermission::FinaleStage,
     stop::Stop,
 };
@@ -48,10 +48,6 @@ const KEY_STRAFE: i32 = keys::RALT;
 const KEY_SPEED: i32 = keys::RSHIFT;
 /// Of the first of eight weapons.
 const KEY_WEAPON_1: i32 = b'1' as i32;
-
-// `key_menu_decscreen` and `key_menu_incscreen`
-const KEY_DECSCREEN: i32 = b'-' as i32;
-const KEY_INCSCREEN: i32 = b'=' as i32;
 
 /// `MAXEVENTS`: the original's queue is a ring of this size.
 const MAXEVENTS: usize = 64;
@@ -124,8 +120,9 @@ pub struct Input {
     turnheld: i32,
     forward_click: DoubleClick,
     strafe_click: DoubleClick,
-    /// `sendpause`: for the next command.
+    /// `sendpause` and `sendsave`: for the next command.
     pause: bool,
+    save: bool,
 }
 
 impl Default for Input {
@@ -146,6 +143,7 @@ impl Input {
             forward_click: DoubleClick::default(),
             strafe_click: DoubleClick::default(),
             pause: false,
+            save: false,
         }
     }
 
@@ -167,14 +165,20 @@ impl Input {
         self.buttons = [false; 4];
         self.mouse = (0, 0);
         self.pause = false;
+        self.save = false;
+    }
+
+    /// The next command saves the game.
+    pub(crate) fn send_save(&mut self) {
+        self.save = true;
     }
 
     fn is_down(&self, key: i32) -> bool {
         self.down[key as usize]
     }
 
-    /// `G_BuildTiccmd`
-    fn command(&mut self) -> TicCmd {
+    /// `G_BuildTiccmd`. `slot` is where the game is saved, if it is.
+    fn command(&mut self, slot: usize) -> TicCmd {
         let mut cmd = TicCmd::default();
         let [fire, strafe_button, forward_button, speed_button] = self.buttons;
         let strafe = self.is_down(KEY_STRAFE) || strafe_button;
@@ -230,19 +234,24 @@ impl Input {
         if std::mem::take(&mut self.pause) {
             cmd.buttons = BT_SPECIAL | BTS_PAUSE;
         }
+        if std::mem::take(&mut self.save) {
+            cmd.buttons = BT_SPECIAL | BTS_SAVEGAME | (slot as u8) << BTS_SAVESHIFT;
+        }
         cmd
     }
 }
 
 impl Game {
-    /// `BuildNewTic` in `d_loop.c`: the player's events go to the game. What
-    /// the keys and the mouse say is the command for the tic.
+    /// `BuildNewTic` in `d_loop.c`: the player's events go to the menu and to
+    /// the game. What the keys and the mouse say is the command for the tic.
     pub(crate) fn build_tic(&mut self) -> Result<TicCmd, Stop> {
         for event in self.input.poll() {
-            menu_responder(event)?;
-            self.game_responder(event)?;
+            if !self.menu_responder(event)? {
+                self.game_responder(event)?;
+            }
         }
-        Ok(self.input.command())
+        self.menu.tick();
+        Ok(self.input.command(self.save_slot))
     }
 
     /// `G_Responder`. Whether the event was for the game does not matter.
@@ -261,7 +270,7 @@ impl Game {
         if self.action == GameAction::Nothing && !self.single_demo && demo {
             let clicked = matches!(event, Event::Mouse { buttons, .. } if buttons != 0);
             if pressed.is_some() || clicked {
-                return Stop::unported("M_StartControlPanel");
+                self.start_control_panel();
             }
             return Ok(());
         }
@@ -298,24 +307,11 @@ impl Game {
                 for (i, down) in self.input.buttons.iter_mut().enumerate() {
                     *down = buttons & 1 << i != 0;
                 }
-                // As long as nobody can change `mouseSensitivity`.
-                let scale = |way: i32| way.wrapping_mul(5 + 5) / 10;
+                let scale = |way: i32| way.wrapping_mul(self.menu.sensitivity + 5) / 10;
                 self.input.mouse = (scale(dx), scale(dy));
             }
         }
         Ok(())
-    }
-}
-
-/// `M_Responder`, as long as no menu is open: the keys that it takes.
-fn menu_responder(event: Event) -> Result<(), Stop> {
-    let function_key = |code| matches!(code, keys::F1..=keys::F10 | keys::F11);
-    let opens = |code| {
-        function_key(code) || matches!(code, keys::ESCAPE | KEY_DECSCREEN | KEY_INCSCREEN)
-    };
-    match event {
-        Event::Key { code, down: true } if opens(code) => Stop::unported("M_Responder"),
-        _ => Ok(()),
     }
 }
 
@@ -390,15 +386,5 @@ mod tests {
         assert!(Input::new(events.clone()).poll().is_empty());
         events.push(key(1, KEY_USE, true));
         assert_eq!(Input::new(events).poll().len(), 1);
-    }
-
-    #[test]
-    fn a_key_for_the_menu_stops_the_run() {
-        for code in [keys::ESCAPE, keys::F1, keys::F11, KEY_INCSCREEN] {
-            let mut g = playing(vec![key(1, code, true)]);
-            assert!(matches!(g.build_tic(), Err(Stop::Unported(_))));
-        }
-        let mut g = playing(vec![key(1, keys::F1, false)]);
-        assert!(g.build_tic().is_ok());
     }
 }

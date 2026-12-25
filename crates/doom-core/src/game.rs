@@ -13,10 +13,13 @@ use crate::{
     items::{AM_CLIP, NUMAMMO, NUMPOWERS, NUMPSPRITES, NUMWEAPONS, WP_FIST, WP_PISTOL},
     level::{self, Level},
     maputl::{Divline, Opening},
+    menu::Menu,
     movement::Move,
     plats::MAXPLATS,
     messages::Messages,
     random::Random,
+    savegame::{Save, SAVEFILES},
+    sound::SFX_VOLUME,
     spec::{Button, MAXBUTTONS},
     status::Status,
     stop::Stop,
@@ -88,6 +91,9 @@ pub enum GameAction {
     SaveGame,
     /// The demo `next_demo` starts.
     PlayDemo,
+    LoadGame,
+    /// The game `new_game` starts.
+    NewGame,
 }
 
 // Bits of `TicCmd::buttons`.
@@ -101,6 +107,9 @@ pub const BT_SPECIAL: u8 = 128;
 pub const BT_SPECIALMASK: u8 = 3;
 pub const BTS_PAUSE: u8 = 1;
 pub const BTS_SAVEGAME: u8 = 2;
+/// Where the number of the saved game is.
+pub const BTS_SAVEMASK: u8 = 4 + 8 + 16;
+pub const BTS_SAVESHIFT: u32 = 2;
 
 /// `ticcmd_t`: what the player wants to do in a tic.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -245,7 +254,17 @@ pub struct Game {
     /// `defdemoname`: the demo that `GameAction::PlayDemo` starts.
     pub next_demo: DemoSource,
     pub title: Title,
+    /// `d_skill`, `d_episode` and `d_map`: the game that
+    /// `GameAction::NewGame` starts.
+    pub new_game: (i32, i32, i32),
+    /// The saved games. `savegameslot` and `savedescription` are for the next
+    /// one, `load_slot` for `GameAction::LoadGame`.
+    pub saves: [Option<Save>; SAVEFILES],
+    pub save_slot: usize,
+    pub save_description: String,
+    pub load_slot: usize,
     pub input: Input,
+    pub menu: Menu,
     /// Somebody plays, so the game can be saved and ended.
     pub usergame: bool,
     /// `viewactive`: a level is played, and its view is on the screen.
@@ -320,6 +339,8 @@ pub struct Game {
     pub messages: Messages,
     /// The next picture starts with a melt, whatever the last one showed.
     pub force_wipe: bool,
+    /// `snd_SfxVolume`: 0 to 120.
+    pub sfx_volume: i32,
 }
 
 impl Game {
@@ -347,7 +368,13 @@ impl Game {
             single_demo: false,
             next_demo: DemoSource::default(),
             title: Title::default(),
+            new_game: (0, 0, 0),
+            saves: Default::default(),
+            save_slot: 0,
+            save_description: String::new(),
+            load_slot: 0,
             input: Input::default(),
+            menu: Menu::default(),
             usergame: false,
             view_active: false,
             clock: 0,
@@ -395,6 +422,7 @@ impl Game {
             status: Status::default(),
             messages: Messages::default(),
             force_wipe: false,
+            sfx_volume: SFX_VOLUME,
         })
     }
 
@@ -436,6 +464,22 @@ impl Game {
         let sky = self.defs.strings.get(sky);
         self.sky_texture = self.textures.num_for_name(sky.as_bytes())?;
         self.load_level()
+    }
+
+    /// `G_DeferedInitNew`: a new game in the next tic.
+    pub(crate) fn defer_new_game(&mut self, skill: i32, episode: i32, map: i32) {
+        self.new_game = (skill, episode, map);
+        self.action = GameAction::NewGame;
+    }
+
+    /// `G_DoNewGame`
+    pub(crate) fn do_new_game(&mut self) -> Result<(), Stop> {
+        self.demo = None;
+        self.respawn = false;
+        self.fast = false;
+        self.nomonsters = false;
+        let (skill, episode, map) = self.new_game;
+        self.init_new(skill, episode, map)
     }
 
     /// Faster demons and fireballs in nightmare. Like the original's, this
