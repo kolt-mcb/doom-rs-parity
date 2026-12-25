@@ -12,6 +12,8 @@ pub mod fnv;
 pub mod info;
 pub mod items;
 mod math;
+mod mus;
+pub mod mus2mid;
 mod opl;
 pub mod opl3;
 pub mod random;
@@ -44,7 +46,7 @@ pub fn run(mode: &str, case: &Case, load: LoadWad) -> Result<String, Failure> {
         "gfx" => Err(Failure::NotImplemented("gfx")),
         "map" => Err(Failure::NotImplemented("map")),
         "view" => Err(Failure::NotImplemented("view")),
-        "mus" => Err(Failure::NotImplemented("mus")),
+        "mus" => mus::run(case),
         "opl" => opl::run(case),
         "snd" => Err(Failure::NotImplemented("snd")),
         "sim" => Err(Failure::NotImplemented("sim")),
