@@ -14,8 +14,10 @@ use crate::{
     maputl::{Divline, Opening},
     movement::Move,
     plats::MAXPLATS,
+    messages::Messages,
     random::Random,
     spec::{Button, MAXBUTTONS},
+    status::Status,
     stop::Stop,
     switches::init_switches,
     textures::{Flats, Textures},
@@ -294,6 +296,11 @@ pub struct Game {
     pub intermission: Option<Intermission>,
     /// `finalecount`: how long the story text has been there.
     pub finalecount: i32,
+
+    pub status: Status,
+    pub messages: Messages,
+    /// The next picture starts with a melt, whatever the last one showed.
+    pub force_wipe: bool,
 }
 
 impl Game {
@@ -354,6 +361,9 @@ impl Game {
             next_map: 1,
             intermission: None,
             finalecount: 0,
+            status: Status::default(),
+            messages: Messages::default(),
+            force_wipe: false,
         })
     }
 
@@ -418,6 +428,7 @@ impl Game {
         let sky = self.defs.strings.get("F_SKY1");
         self.sky_flat = self.flats.num_for_name(&self.wad, sky)?;
         self.gamestate = GameState::Level;
+        self.force_wipe = true;
         self.turbodetected = false;
         if self.player.state == PlayerState::Dead {
             self.player.state = PlayerState::Reborn;

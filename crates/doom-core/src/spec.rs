@@ -14,7 +14,7 @@ use crate::{
     sounds::SFX_SWTCHN,
     stop::Stop,
     thinker::{Thinker, ThinkerId},
-    unported::SoundOrigin,
+    sound::SoundOrigin,
 };
 
 const STROBEBRIGHT: i32 = 5;

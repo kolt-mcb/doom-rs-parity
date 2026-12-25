@@ -12,11 +12,13 @@ pub mod ceilings;
 pub mod defs;
 pub mod deh;
 mod donut;
+pub mod display;
 mod doors;
 mod enemy;
 pub mod fixed;
 pub mod floors;
 pub mod fnv;
+mod frames;
 pub mod game;
 mod gfx;
 pub mod info;
@@ -28,6 +30,7 @@ mod map;
 mod lights;
 mod math;
 pub mod maputl;
+pub mod messages;
 pub mod midifile;
 pub mod mixer;
 pub mod mobj;
@@ -46,9 +49,11 @@ pub mod render;
 mod sight;
 mod sim;
 mod snd;
+pub mod sound;
 pub mod sounds;
 pub mod spec;
 pub mod sprites;
+pub mod status;
 pub mod stop;
 pub mod strings;
 mod switches;
@@ -57,11 +62,11 @@ mod teleport;
 pub mod textures;
 pub mod thinker;
 pub mod tick;
-pub mod unported;
 mod user;
 pub mod video;
 mod view;
 pub mod wad;
+mod wipe;
 
 use case::Case;
 
@@ -93,7 +98,7 @@ pub fn run(mode: &str, case: &Case, load: LoadWad) -> Result<String, Failure> {
         "opl" => opl::run(case),
         "snd" => snd::run(case, load),
         "sim" => sim::run(case, load),
-        "video" => Err(Failure::NotImplemented("video")),
+        "video" => frames::run(case, load),
         "audio" => Err(Failure::NotImplemented("audio")),
         "full" => Err(Failure::NotImplemented("full")),
         other => Err(Failure::Bad(format!("unknown mode {other}"))),
