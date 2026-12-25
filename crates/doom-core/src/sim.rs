@@ -7,6 +7,7 @@ use crate::{
     fnv,
     game::{Game, GameAction, GameState},
     info::{MF_SHOOTABLE, NUMMOBJTYPES},
+    input::{Event, Input},
     mobj::ONFLOORZ,
     display::Display,
     stop::Stop,
@@ -43,6 +44,8 @@ pub(crate) struct Script {
     pub demo: Option<Vec<u8>>,
     /// The arguments of the original.
     pub args: Vec<String>,
+    /// Keys and mouse, by the poll that finds them.
+    pub events: Vec<(i32, Event)>,
     /// What is done before a tic. Exits come before everything else.
     pub acts: Vec<(i32, Act)>,
 }
@@ -71,6 +74,7 @@ impl Script {
         let mut tics = 350;
         let mut demo = None;
         let mut args = Vec::new();
+        let mut events = Vec::new();
         let mut acts = Vec::new();
         for line in &case.lines {
             let bad = || Failure::Bad(format!("bad line: {line}"));
@@ -90,16 +94,22 @@ impl Script {
                 ("kill", &[tic, ..]) => acts.push((tic, Act::Kill)),
                 ("exit", &[tic, secret, ..]) => acts.push((tic, Act::Exit(secret != 0))),
                 ("args", _) => args.extend(rest.split_whitespace().map(str::to_owned)),
-                ("key" | "mouse", _) => return Err(Failure::Unported(word.into())),
+                ("key", &[tic, down, code, ..]) => {
+                    events.push((tic, Event::Key { code, down: down != 0 }));
+                }
+                ("mouse", &[tic, buttons, dx, dy, ..]) => {
+                    events.push((tic, Event::Mouse { buttons, dx, dy }));
+                }
                 _ => {}
             }
         }
         acts.sort_by_key(|(_, act)| !matches!(act, Act::Exit(_)));
-        Ok(Script { tics, demo, args, acts })
+        Ok(Script { tics, demo, args, events, acts })
     }
 
     /// Starts the game that the case is about.
     pub fn start(&self, game: &mut Game) -> Result<(), Stop> {
+        game.input = Input::new(self.events.clone());
         let args: Vec<&str> = self.args.iter().map(String::as_str).collect();
         let Some(demo) = &self.demo else {
             return game.start(&args);

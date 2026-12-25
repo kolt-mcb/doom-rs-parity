@@ -100,6 +100,14 @@ impl Game {
     }
 }
 
+impl Messages {
+    /// The last message once more (`HU_Responder`).
+    pub(crate) fn show_again(&mut self) {
+        self.on = true;
+        self.counter = HU_MSGTIMEOUT;
+    }
+}
+
 /// `hu_font`
 #[derive(Debug, Clone)]
 pub struct Font([usize; FONTSIZE]);

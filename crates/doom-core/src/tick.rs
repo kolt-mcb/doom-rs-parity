@@ -72,11 +72,6 @@ impl Demo {
 }
 
 impl Game {
-    /// `G_BuildTiccmd`: nobody touches the keyboard yet.
-    fn build_command(&mut self) -> Result<TicCmd, Stop> {
-        Ok(TicCmd::default())
-    }
-
     /// Plays a demo given with `-playdemo` (`singledemo`): the game quits when
     /// it ends.
     pub fn play_demo(&mut self, data: Vec<u8>) -> Result<(), Stop> {
@@ -146,7 +141,7 @@ impl Game {
 
     /// One tic of the game (`RunTic` in `d_main.c`, and `G_Ticker`).
     pub fn ticker(&mut self) -> Result<(), Stop> {
-        let command = self.build_command()?;
+        let command = self.build_tic()?;
         self.do_advance_demo();
         if self.player.state == PlayerState::Reborn {
             // `G_DoReborn`: the level starts from scratch.

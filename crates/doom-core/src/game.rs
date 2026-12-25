@@ -9,6 +9,7 @@ use crate::{
     fixed::{Fixed, FRACUNIT},
     info::{MT_BRUISERSHOT, MT_HEADSHOT, MT_TROOPSHOT, S_SARG_PAIN2, S_SARG_RUN1},
     intermission::{FinaleStage, Intermission},
+    input::Input,
     items::{AM_CLIP, NUMAMMO, NUMPOWERS, NUMPSPRITES, NUMWEAPONS, WP_FIST, WP_PISTOL},
     level::{self, Level},
     maputl::{Divline, Opening},
@@ -244,6 +245,7 @@ pub struct Game {
     /// `defdemoname`: the demo that `GameAction::PlayDemo` starts.
     pub next_demo: DemoSource,
     pub title: Title,
+    pub input: Input,
     /// Somebody plays, so the game can be saved and ended.
     pub usergame: bool,
     /// `viewactive`: a level is played, and its view is on the screen.
@@ -345,6 +347,7 @@ impl Game {
             single_demo: false,
             next_demo: DemoSource::default(),
             title: Title::default(),
+            input: Input::default(),
             usergame: false,
             view_active: false,
             clock: 0,
@@ -484,6 +487,7 @@ impl Game {
         self.load_things(lump + 1)?;
         self.spawn_specials()?;
         self.action = GameAction::Nothing;
+        self.input.release();
         self.paused = false;
         Ok(())
     }

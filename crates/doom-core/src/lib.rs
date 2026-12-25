@@ -23,6 +23,7 @@ mod frames;
 pub mod game;
 mod gfx;
 pub mod info;
+pub mod input;
 mod inter;
 pub mod intermission;
 pub mod items;
