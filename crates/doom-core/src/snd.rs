@@ -1,0 +1,65 @@
+//! Mode `snd`: sound effects and music without the game (`probe_snd` in
+//! `ref/headless/main.c`). The sound effects are not ported yet.
+
+use crate::{case::Case, fnv, oplmusic::Music, wad::Wad, Failure, LoadWad};
+use std::fmt::Write;
+
+const SAMPLES_PER_TIC: usize = 1260;
+/// The music volume that the game sets when it starts.
+const START_VOLUME: u8 = 8 * 8;
+
+pub(crate) fn run(case: &Case, load: LoadWad) -> Result<String, Failure> {
+    let iwad = case
+        .first("iwad")
+        .ok_or_else(|| Failure::Bad("the case names no iwad".into()))?;
+    let wad = load(iwad).and_then(Wad::new).map_err(Failure::Bad)?;
+    let genmidi = wad.lump_by_name("GENMIDI").map_err(Failure::Bad)?;
+    let mut music = Music::new(&genmidi);
+    music.set_volume(START_VOLUME);
+
+    let mut out = String::new();
+    for line in &case.lines {
+        let bad = || Failure::Bad(format!("bad snd directive: {line}"));
+        let words: Vec<&str> = line.split_whitespace().collect();
+        match words[..] {
+            ["song", name, looping] => {
+                let looping: i32 = looping.parse().map_err(|_| bad())?;
+                if music.is_playing() {
+                    music.stop_song();
+                }
+                let song = match wad.check_num_for_name(name) {
+                    Some(n) => music.register_song(&wad.lump(n).map_err(Failure::Bad)?),
+                    None => None,
+                };
+                let _ = writeln!(out, "song {name} {}", u8::from(song.is_some()));
+                if let Some(song) = song {
+                    music.play_song(song, looping != 0);
+                }
+            }
+            ["musvol", volume] => {
+                let volume = volume.parse().ok().filter(|v| *v <= 127).ok_or_else(bad)?;
+                music.set_volume(volume);
+            }
+            ["pause"] => music.pause(),
+            ["resume"] => music.resume(),
+            ["mix", tics] => {
+                let tics: u32 = tics.parse().map_err(|_| bad())?;
+                for _ in 0..tics {
+                    let mut pcm = [0i16; SAMPLES_PER_TIC * 2];
+                    music.mix(&mut pcm);
+                    let hash = pcm.iter().fold(fnv::INIT, |h, s| fnv::fnv(h, &s.to_le_bytes()));
+                    let _ = writeln!(out, "A {hash:016x}");
+                }
+                // Which of the 16 sound effect channels are playing.
+                out.push_str("0000000000000000\n");
+            }
+            ["play" | "params" | "stop", ..] => {
+                return Err(Failure::NotImplemented("snd (sound effects)"));
+            }
+            // The reference passes over other lines.
+            _ => {}
+        }
+    }
+    out.push_str("END ok\n");
+    Ok(out)
+}
