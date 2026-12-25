@@ -5,9 +5,13 @@
 #![forbid(unsafe_code)]
 
 pub mod case;
+pub mod fixed;
 pub mod fnv;
+mod math;
 mod opl;
 pub mod opl3;
+pub mod random;
+pub mod tables;
 
 use case::Case;
 
@@ -27,7 +31,7 @@ pub type LoadWad<'a> = &'a dyn Fn(&str) -> Result<Vec<u8>, String>;
 pub fn run(mode: &str, case: &Case, _wad: LoadWad) -> Result<String, Failure> {
     // Each port task fills in one or more arms.
     match mode {
-        "math" => Err(Failure::NotImplemented("math")),
+        "math" => math::run(case),
         "wad" => Err(Failure::NotImplemented("wad")),
         "tables" => Err(Failure::NotImplemented("tables")),
         "gfx" => Err(Failure::NotImplemented("gfx")),
