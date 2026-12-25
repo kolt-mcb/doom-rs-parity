@@ -63,3 +63,50 @@ impl Game {
         any
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        fixed::FRACUNIT,
+        game::tests::{room, PLAYER},
+        level::ML_TWOSIDED,
+    };
+
+    #[test]
+    fn a_ring_that_ends_at_a_wall_goes_to_a_made_up_floor() {
+        let mut g = room(0, &[PLAYER]);
+        g.init_new(2, 1, 1).unwrap();
+        // The first line of the pillar has nothing behind it.
+        assert!(g.do_donut(0));
+        assert_eq!(g.level.sectors[0].specialdata, None);
+
+        // Now there is a ring behind it, with another tag.
+        let mut ring = g.level.sectors[0].clone();
+        ring.tag = 1;
+        ring.lines = vec![0, 1];
+        ring.floorheight = -FRACUNIT;
+        g.level.sectors.push(ring);
+        let line = &mut g.level.lines[0];
+        line.flags |= ML_TWOSIDED;
+        (line.frontsector, line.backsector) = (1, Some(0));
+        assert!(g.do_donut(0));
+        let movers = [0, 1].map(|s| {
+            let id = g.level.sectors[s].specialdata.unwrap();
+            let Some(&mut Thinker::Floor(floor)) = g.thinkers.get_mut(id) else {
+                panic!("no floor");
+            };
+            floor
+        });
+        assert_eq!(movers.map(|f| (f.direction, f.floordestheight)), [(-1, 0), (1, 0)]);
+
+        // The ring takes its picture when it is there.
+        let mut rising = movers[1];
+        let mut tics = 1;
+        while !g.move_floor(&mut rising).unwrap() {
+            tics += 1;
+        }
+        let ring = &g.level.sectors[1];
+        assert_eq!((tics, ring.floorheight, ring.floorpic), (3, 0, 0x16));
+    }
+}

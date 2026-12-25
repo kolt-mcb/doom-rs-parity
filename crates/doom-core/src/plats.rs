@@ -200,3 +200,32 @@ impl Game {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::tests::{room, PLAYER};
+
+    #[test]
+    fn a_stopped_lift_goes_on_where_it_was() {
+        let mut g = room(0, &[PLAYER]);
+        g.init_new(2, 1, 1).unwrap();
+        g.do_plat(0, PlatKind::RaiseAndChange(24)).unwrap();
+        let id = g.level.sectors[0].specialdata.unwrap();
+        let step = |g: &mut Game| {
+            let Some(&mut Thinker::Plat(mut plat)) = g.thinkers.get_mut(id) else {
+                panic!("no lift");
+            };
+            g.plat_raise(id, &mut plat).unwrap();
+            g.level.sectors[0].floorheight
+        };
+        assert_eq!(step(&mut g), FRACUNIT / 2);
+        g.stop_plats(0, true);
+        assert_eq!(step(&mut g), FRACUNIT / 2);
+        // Only a line for lifts that never end starts it again.
+        g.do_plat(0, PlatKind::DownWaitUpStay).unwrap();
+        assert_eq!(step(&mut g), FRACUNIT / 2);
+        g.do_plat(0, PlatKind::PerpetualRaise).unwrap();
+        assert_eq!(step(&mut g), FRACUNIT);
+    }
+}

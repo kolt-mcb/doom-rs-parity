@@ -332,3 +332,54 @@ fn count_up(shown: &mut i32, goal: i32, by: i32) -> bool {
     *shown = (*shown + by).min(goal);
     *shown == goal
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::tests::{room, PLAYER};
+
+    fn after(map: i32, secret: bool) -> Game {
+        let mut g = room(0, &[PLAYER]);
+        g.init_new(2, 1, 1).unwrap();
+        g.map = map;
+        g.player.cards[0] = true;
+        g.secret_exit = secret;
+        g.completed();
+        g
+    }
+
+    #[test]
+    fn the_next_level() {
+        let next = |map, secret| after(map, secret).intermission.next + 1;
+        assert_eq!([next(1, false), next(3, true), next(9, false)], [2, 9, 4]);
+        assert_eq!(after(8, false).action, GameAction::Victory);
+    }
+
+    #[test]
+    fn the_statistics_wait_for_a_button() {
+        let mut g = after(1, false);
+        assert!(!g.player.cards[0]);
+        // Five pauses, and between them the numbers. The time to beat is 30.
+        for _ in 0..1000 {
+            g.intermission_ticker();
+        }
+        let wi = &g.intermission;
+        assert_eq!((wi.page, wi.step, wi.shown.par), (Page::StatCount, 10, 30));
+
+        // One press for the map, one for the next level, however long.
+        let mut pages = Vec::new();
+        for buttons in [BT_USE, BT_USE, 0, BT_ATTACK, 0] {
+            g.player.cmd.buttons = buttons;
+            g.intermission_ticker();
+            pages.push(g.intermission.page);
+        }
+        use Page::{NoState, ShowNextLoc};
+        assert_eq!(pages, [ShowNextLoc, ShowNextLoc, ShowNextLoc, NoState, NoState]);
+        for _ in 0..8 {
+            g.intermission_ticker();
+        }
+        assert_eq!(g.action, GameAction::Nothing);
+        g.intermission_ticker();
+        assert_eq!(g.action, GameAction::WorldDone);
+    }
+}
