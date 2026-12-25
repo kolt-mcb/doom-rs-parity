@@ -63,3 +63,39 @@ pub(crate) fn run(case: &Case, load: LoadWad) -> Result<String, Failure> {
     out.push_str("END ok\n");
     Ok(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn load(name: &str) -> Result<Vec<u8>, String> {
+        let path = format!("{}/../../wads/{name}.wad", env!("CARGO_MANIFEST_DIR"));
+        std::fs::read(&path).map_err(|e| format!("{path}: {e}"))
+    }
+
+    // The expected hashes are of what `refdoom snd` writes for the same case.
+
+    #[test]
+    fn mus_songs_volume_and_pause() {
+        let case = "iwad doom1\nmix 1\nsong D_E1M1 1\nmix 40\npause\nmix 5\nmusvol 90\n\
+            resume\nmix 30\nsong NOTHERE 0\nmix 2\nsong D_INTROA 0\nmix 60\n";
+        let out = run(&Case::parse(case), &load).unwrap();
+        assert_eq!(fnv::fnv(fnv::INIT, out.as_bytes()), 0xb6de_4fa7_8283_7606);
+    }
+
+    #[test]
+    fn midi_song() {
+        let case = "iwad freedoom2\nsong D_DM2TTL 1\nmusvol 127\nmix 80\npause\nmix 7\n\
+            resume\nmix 200\n";
+        let out = run(&Case::parse(case), &load).unwrap();
+        assert_eq!(fnv::fnv(fnv::INIT, out.as_bytes()), 0x3866_4928_75c2_18b7);
+    }
+
+    #[test]
+    fn refuses_bad_directives() {
+        for line in ["musvol 128", "musvol -1", "mix x", "song D_E1M1 yes"] {
+            let case = Case::parse(&format!("iwad doom1\n{line}\n"));
+            assert!(matches!(run(&case, &load), Err(Failure::Bad(_))), "{line}");
+        }
+    }
+}
